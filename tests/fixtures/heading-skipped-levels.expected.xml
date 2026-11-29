@@ -1,0 +1,5 @@
+<markdown_context source="context_file" path="tests/fixtures/sample.md" original_format="markdown" converted_by="pi-mdxml-context">
+<paragraph>These field notes summarize a morning visit to the community garden. This overview applies to the whole visit, before the observations are grouped by location.</paragraph>
+<section depth="2" title="Garden beds"><paragraph>The raised beds along the eastern fence were inspected before watering. The following notes record the soil and the seedlings separately.</paragraph><section depth="4" title="Soil moisture"><paragraph>The soil beneath the straw mulch was still damp, even though the exposed path between the beds had already dried in the sun.</paragraph></section><section depth="3" title="Seedling count"><paragraph>Six bean seedlings emerged in the first row. The second row was marked for another count after the next warm morning.</paragraph></section></section>
+<section depth="2" title="Tool shed"><paragraph>The tools were returned to their hooks beside the door. A spare watering can was left on the lower shelf for the afternoon volunteers.</paragraph></section>
+</markdown_context>
