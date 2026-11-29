@@ -167,6 +167,46 @@ describe("runtime hook safety", () => {
     assert.match(result?.systemPrompt ?? "", /<markdown_context/);
   });
 
+  it("before_agent_start skips unembedded Markdown without changing the system prompt", async () => {
+    // Isolate the extension's module-scoped diagnostics from other hook tests.
+    const moduleUrl = new URL(`../index.ts?unembedded-test=${randomUUID()}`, import.meta.url);
+    const { default: registerExtension } = await import(moduleUrl.href) as typeof import("../index.ts");
+    const { before_agent_start, context } = loadExtensionHarness(registerExtension).handlers;
+    assert.ok(before_agent_start && context);
+
+    const markdown = "## Trail notes\n\n**Route:** Follow the gravel path to the footbridge. "
+      + "After crossing the creek, take the longer loop through the meadow and return to the trailhead. "
+      + "The meadow path can be muddy after rain, so wear boots and leave extra time for the walk. "
+      + "At the fork by the old oak, stay on the marked path until the trailhead comes back into view.\n";
+    const systemPrompt = "System instructions\r\n\r\nKeep Café intact.  \r\n";
+    const event = {
+      type: "before_agent_start",
+      prompt: "hi",
+      systemPrompt,
+      systemPromptOptions: {
+        cwd: process.cwd(),
+        contextFiles: [{ path: "docs/trail-notes.md", content: markdown }],
+      },
+    } as BeforeAgentStartEvent;
+
+    const ctx = createMockContext(true);
+    let status: string | undefined;
+    ctx.ui.setStatus = (key, value) => {
+      if (key === "mdxml") status = value;
+    };
+
+    assert.deepEqual(await before_agent_start(event, ctx), { systemPrompt });
+    // The send-time context hook commits the active counters for diagnostics.
+    await context({ type: "context", messages: [] }, ctx);
+    assert.equal(status, "mdxml:on 0c/1s");
+
+    // With the same file embedded, it must convert rather than hit the Expansion Guard.
+    const embedded = await before_agent_start({ ...event, systemPrompt: systemPrompt + markdown }, ctx);
+    assert.match(embedded?.systemPrompt ?? "", /<strong>Route:<\/strong>/);
+    await context({ type: "context", messages: [] }, ctx);
+    assert.equal(status, "mdxml:on 1c/0s");
+  });
+
   it("before_agent_start replaces every repeated context file occurrence", async () => {
     const { handlers } = loadExtensionHarness();
     const event = {
