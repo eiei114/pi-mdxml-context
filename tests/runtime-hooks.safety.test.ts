@@ -363,6 +363,101 @@ describe("runtime hook safety", () => {
     assert.match(converted.content[0]?.type === "text" ? converted.content[0].text : "", /<markdown_context/);
   });
 
+  it("context preserves a guarded provider-bound tool result and reports the expansion-ratio skip", async () => {
+    // Fresh module instance keeps module-scoped guard events and counters away from other cases.
+    const moduleUrl = new URL(`../index.ts?guard-fallback-test=${randomUUID()}`, import.meta.url);
+    const { default: registerExtension } = await import(moduleUrl.href) as typeof import("../index.ts");
+    const { handlers, commands } = loadExtensionHarness(registerExtension);
+    const toolResultHook = handlers.tool_result;
+    const contextHook = handlers.context;
+    const statusCommand = commands.get("mdxml:status");
+    assert.ok(toolResultHook && contextHook && statusCommand);
+
+    const markdown = "# Hi";
+    const path = "docs/short.md";
+    const toolCallId = "call-guard-fallback";
+    const readEvent = { ...readToolResultEvent(markdown, path), toolCallId };
+    const toolMessage: ToolResultMessage = {
+      role: "toolResult",
+      toolName: readEvent.toolName,
+      toolCallId,
+      content: readEvent.content,
+      isError: false,
+      timestamp: 2,
+    };
+    const original = structuredClone(toolMessage);
+
+    const statuses: Array<string | undefined> = [];
+    const notices: Array<{ message: string; type?: string }> = [];
+    const ctx = createMockContext(true);
+    ctx.ui.setStatus = (key, value) => {
+      if (key === "mdxml") statuses.push(value);
+    };
+    ctx.ui.notify = (message, type) => {
+      notices.push({ message, type });
+    };
+
+    const readText = (message: unknown): string => {
+      const part = (message as ToolResultMessage).content[0];
+      return part?.type === "text" ? part.text : "";
+    };
+
+    await toolResultHook(readEvent);
+    const result = await contextHook({ type: "context", messages: [toolMessage] }, ctx);
+
+    // A guarded result reaches the provider as the untouched original message.
+    const sent = result?.messages?.[0];
+    assert.equal(sent, toolMessage, "context must return the original message object when the guard skips");
+    assert.deepEqual(sent, original, "context must not mutate the provider-bound tool result");
+    assert.equal(readText(sent), markdown, "the original Markdown text must be retained verbatim");
+    assert.doesNotMatch(readText(sent), /<markdown_context/, "a skipped result must not be sent as XML");
+
+    // The status line counts the skip, and /mdxml:status names the guard category and sizes.
+    assert.deepEqual(statuses, ["mdxml:on 0c/1s"]);
+    const commandCtx = createMockCommandContext(true);
+    commandCtx.ui.notify = (message, type) => {
+      notices.push({ message, type });
+    };
+    await statusCommand.handler("", commandCtx);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0]?.type, "info");
+    const statusMessage = notices[0]?.message ?? "";
+    assert.match(
+      statusMessage,
+      /^mdxml:on; last converted=0; skipped=1; recent=1; guard: expansion_ratio 4→\d+ \(\d+\.\dx\) docs\/short\.md$/,
+    );
+    const guardEntry = statusMessage.match(/guard: (.*)$/)?.[1] ?? "";
+    const entry = /^(\w+) (\d+)→(\d+) \((\d+\.\d)x\) (.+)$/.exec(guardEntry);
+    assert.ok(entry, `expected one sized guard entry, got: ${guardEntry}`);
+    const [category, originalChars, outputChars, ratio, label] = entry.slice(1);
+    assert.equal(category, "expansion_ratio");
+    assert.equal(Number(originalChars), markdown.length);
+    const emittedChars = Number(outputChars);
+    assert.ok(Number.isSafeInteger(emittedChars) && emittedChars > 2 * markdown.length);
+    assert.equal(Number(ratio), Number((emittedChars / markdown.length).toFixed(1)));
+    assert.equal(label, path);
+
+    // Anti-vacuity: the same path converts once the content clears the guard, so the skip above
+    // comes from the Expansion Guard rather than a hook that never ran.
+    const longText = `# Long heading\n\n${"Guarded conversion body sentence. ".repeat(8)}`;
+    const longCallId = "call-guard-cleared";
+    const longEvent = { ...readToolResultEvent(longText, path), toolCallId: longCallId };
+    const longMessage: ToolResultMessage = {
+      role: "toolResult",
+      toolName: longEvent.toolName,
+      toolCallId: longCallId,
+      content: longEvent.content,
+      isError: false,
+      timestamp: 3,
+    };
+    await toolResultHook(longEvent);
+    const convertedResult = await contextHook({ type: "context", messages: [longMessage] }, ctx);
+    const convertedText = readText(convertedResult?.messages?.[0]);
+    assert.match(convertedText, /<markdown_context source="tool_result" path="docs\/short\.md"/);
+    assert.match(convertedText, /<section depth="1" title="Long heading">/);
+    assert.equal(statuses.at(-1), "mdxml:on 1c/1s");
+  });
+
   const nonMarkdownResults = [
     {
       name: "JSON",
