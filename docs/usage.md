@@ -10,7 +10,7 @@ The extension uses Pi runtime hooks:
 - `tool_result` tracks recently-read Markdown content.
 - `context` converts Markdown tool results only in the provider-bound context.
 
-The session still stores the original Markdown. Conversion happens only for the model request.
+Send-time conversion affects only the model request. Saved session history still contains the original Markdown.
 
 Pi loads the extension from `package.json`:
 
@@ -34,6 +34,17 @@ Pi loads the extension from `package.json`:
 
 Preview arguments support completion for Markdown paths and `recent:N` targets.
 
+### Preview with send-time conversion off
+
+In interactive Pi, run these commands in order, replacing the example path with a Markdown file relative to your working directory:
+
+```text
+/mdxml:off
+/mdxml:preview path/to/file.md
+```
+
+The XML-like output opens in a local preview editor. Previewing does not re-enable send-time conversion, send the preview to the model, or rewrite saved session history. Edits in the preview editor are not saved back to the file.
+
 ## Output shape
 
 Example root element:
@@ -51,9 +62,9 @@ The output is strict-ish XML: a single root, escaped text, escaped attributes, a
 ## Safety notes
 
 - Conversion is enabled by default after the extension loads.
-- `/mdxml:off` disables conversion immediately.
+- `/mdxml:off` immediately disables send-time conversion of loaded context files and Markdown tool results. Local previews still work.
 - The extension does not rewrite saved session messages.
-- Large conversions are skipped when output exceeds the configured expansion guard (50,000 output characters or a 2.0x expansion ratio).
+- The Expansion Guard still applies to previews as well as send-time conversion. Conversion is skipped if it exceeds 50,000 output characters or a 2.0× expansion ratio. When that happens in a preview, Pi shows a warning and the editor displays a `<mdxml_skipped … />` marker instead of converted XML.
 
 ## Local development install
 
