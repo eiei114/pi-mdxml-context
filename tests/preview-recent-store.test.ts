@@ -168,10 +168,12 @@ describe("preview autocomplete", () => {
     });
   }
 
-  it("keeps completions when Unicode lowercasing changes a directory prefix", async () => {
-    const completions = (await complete("ΟΣ")) ?? [];
-    assert.deepEqual(completions.map(({ value }) => value), ["ΟΣΑ/ΟΣ-note.md"]);
-  });
+  for (const prefix of ["ΟΣ", "οΣ", "ος", "οσ", "@οΣα/οΣ"]) {
+    it(`completes the nested Greek path for ${prefix} without changing the path casing`, async () => {
+      const completions = (await complete(prefix)) ?? [];
+      assert.deepEqual(completions.map(({ value }) => value), ["ΟΣΑ/ΟΣ-note.md"]);
+    });
+  }
 });
 
 describe("preview file paths", () => {
