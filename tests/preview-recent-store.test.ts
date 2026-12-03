@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { after, before, describe, it } from "node:test";
+import { dirname, join, resolve } from "node:path";
+import { after, before, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { ExtensionCommandContext, ToolResultEvent } from "@earendil-works/pi-coding-agent";
 import { loadExtensionHarness } from "./helpers/extension-harness.ts";
@@ -153,6 +154,95 @@ describe("preview autocomplete", () => {
       completions.map(({ value }) => value).sort(),
       Array.from({ length: MAX_COMPLETIONS }, (_, index) => `docs/sample-${index.toString().padStart(2, "0")}.md`),
     );
+  });
+});
+
+describe("preview autocomplete with unreadable directories", () => {
+  /**
+   * Deterministic, Windows-compatible failure fixture: mock readdirSync to throw
+   * EACCES for one directory (chmod-based fixtures are unreliable on Windows).
+   * syncBuiltinESMExports refreshes the named import binding in index.ts.
+   */
+  function failReaddirFor(target: string): void {
+    const original = fs.readdirSync;
+    mock.method(fs, "readdirSync", ((path: Parameters<typeof fs.readdirSync>[0], options?: unknown) => {
+      if (resolve(String(path)) === target) {
+        throw Object.assign(new Error(`EACCES: permission denied, scandir '${target}'`), { code: "EACCES" });
+      }
+      return (original as (p: typeof path, o?: unknown) => unknown)(path, options);
+    }) as typeof fs.readdirSync);
+    syncBuiltinESMExports();
+  }
+
+  it("keeps recent items and readable sibling files when one directory cannot be read", async (t) => {
+    const { handlers, commands } = loadExtensionHarness();
+    const complete = commands.get("mdxml:preview")?.getArgumentCompletions;
+    assert.ok(complete);
+    assert.ok(handlers.session_start);
+    assert.ok(handlers.tool_result);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-unreadable-"));
+    const lockedDir = join(workspace, "a-locked");
+    mkdirSync(lockedDir);
+    writeFileSync(join(lockedDir, "hidden.md"), markdownFixture);
+    const docsDir = join(workspace, "z-docs");
+    mkdirSync(docsDir);
+    writeFileSync(join(docsDir, "sibling.md"), markdownFixture);
+
+    const startSession = (cwd: string) => {
+      handlers.session_start?.({ type: "session_start", reason: "startup" }, createMockCommandContext(cwd));
+    };
+    startSession(workspace);
+    await handlers.tool_result(readToolResultEvent("call-unreadable", markdownFixture, "docs/unreadable.md"));
+
+    failReaddirFor(lockedDir);
+    t.after(() => {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+      startSession(process.cwd());
+      rmSync(workspace, { recursive: true, force: true });
+    });
+
+    const completions = (await complete("")) ?? [];
+    assert.equal(completions[0]?.value, "recent:1");
+    assert.equal(completions[0]?.description, "docs/unreadable.md");
+    const values = completions.map(({ value }) => value);
+    assert.ok(values.includes("z-docs/sibling.md"));
+    assert.ok(!values.some((value) => value.startsWith("a-locked/")));
+    assert.ok(completions.length <= MAX_COMPLETIONS);
+
+    const prefixed = (await complete("z-docs")) ?? [];
+    assert.deepEqual(prefixed.map(({ value }) => value), ["z-docs/sibling.md"]);
+  });
+
+  it("still returns recent items when the workspace root itself cannot be read", async (t) => {
+    const { handlers, commands } = loadExtensionHarness();
+    const complete = commands.get("mdxml:preview")?.getArgumentCompletions;
+    assert.ok(complete);
+    assert.ok(handlers.session_start);
+    assert.ok(handlers.tool_result);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-unreadable-root-"));
+    writeFileSync(join(workspace, "sibling.md"), markdownFixture);
+
+    const startSession = (cwd: string) => {
+      handlers.session_start?.({ type: "session_start", reason: "startup" }, createMockCommandContext(cwd));
+    };
+    startSession(workspace);
+    await handlers.tool_result(readToolResultEvent("call-unreadable-root", markdownFixture, "docs/root.md"));
+
+    failReaddirFor(resolve(workspace));
+    t.after(() => {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+      startSession(process.cwd());
+      rmSync(workspace, { recursive: true, force: true });
+    });
+
+    const completions = (await complete("")) ?? [];
+    assert.equal(completions[0]?.value, "recent:1");
+    assert.equal(completions[0]?.description, "docs/root.md");
+    assert.ok(completions.every(({ value }) => /^recent:\d+$/.test(value)));
   });
 });
 
