@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Keep `/mdxml:preview` autocomplete suggestions available when a workspace directory cannot be read: unreadable branches are skipped instead of aborting the scan, so recent items and readable sibling files still appear.
 - Filter `/mdxml:preview` history suggestions by the typed prefix so unrelated `recent:N` entries no longer crowd out Markdown paths.
 
 ### Changed

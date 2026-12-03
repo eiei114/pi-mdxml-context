@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
@@ -495,7 +495,14 @@ function findMarkdownFiles(prefix: string): AutocompleteItem[] {
   /** Recursively scan directories for markdown files matching the prefix. */
   function walk(dir: string, depth: number): void {
     if (results.length >= MAX_COMPLETIONS || depth > 5) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      // Unreadable directory: skip this branch so other suggestions stay available.
+      return;
+    }
+    for (const entry of entries) {
       if (results.length >= MAX_COMPLETIONS) return;
       if (entry.isDirectory() && ignored.has(entry.name)) continue;
       const full = join(dir, entry.name);
