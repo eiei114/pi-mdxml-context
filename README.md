@@ -39,7 +39,7 @@ pi install npm:pi-mdxml-context
 Pin a specific version when you want reproducible installs:
 
 ```bash
-pi install npm:pi-mdxml-context@0.1.23
+pi install npm:pi-mdxml-context@0.1.29
 ```
 
 Install into the current project instead of your user Pi settings:
@@ -113,8 +113,9 @@ Conversion is enabled by default after the extension loads. Use `/mdxml:off` to 
 ```bash
 npm install
 npm run check
-npm test        # runs every tests/*.test.ts via scripts/run-tests.mjs
+npm test        # runs every tests/*.test.ts via scripts/run-tests.mjs, then scripts/pi-sdk-smoke-contract.test.mjs via node --test
 node scripts/run-tests.mjs --watch   # watch mode during development
+npm run smoke:pi   # Pi SDK smoke run, also run in CI
 ```
 
 Before opening a PR with publishable changes, bump `package.json` and update `CHANGELOG.md` in the same PR. CI runs `npm run version:check` on pull requests.
@@ -123,7 +124,7 @@ Before opening a PR with publishable changes, bump `package.json` and update `CH
 
 This package uses npm Trusted Publishing with GitHub Actions OIDC — no `NPM_TOKEN` is required.
 
-On `main`, a version bump in `package.json` triggers **Auto Release**, which creates the semver tag and GitHub Release, then dispatches **Publish to npm** (`publish.yml`).
+Releases are started manually: on `main`, dispatching **Auto Release** (`workflow_dispatch`) validates the package, creates the semver tag and GitHub Release, then dispatches **Publish to npm** (`publish.yml`). Merging a version bump in `package.json` alone does not start a release.
 
 See [`docs/release.md`](docs/release.md) for setup details and tag-to-npm verification steps. See [`CHANGELOG.md`](CHANGELOG.md) for semver history.
 

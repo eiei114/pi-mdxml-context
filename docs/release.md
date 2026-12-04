@@ -15,13 +15,15 @@ On npmjs.com, configure Trusted Publishing for this package:
 ## Publish flow
 
 1. Merge a version bump in `package.json` to `main`.
-2. **Auto Release** (`auto-release.yml`) validates the package, creates the semver tag, and opens a GitHub release.
+2. Manually dispatch **Auto Release** (`auto-release.yml`) on `main` (`workflow_dispatch`). The dispatch validates the package, creates the semver tag, and opens a GitHub release. Merging the version bump alone does not start it.
 3. Auto Release dispatches **Publish to npm** (`publish.yml`) for that tag.
 4. Publish uses npm OIDC trusted publishing (`id-token: write`); no `NPM_TOKEN` secret is required.
 
 ```bash
 npm version patch
 git push
+# After the bump merges to main, dispatch the release manually:
+gh workflow run auto-release.yml --ref main
 ```
 
 ## Verify tag to npm publish
@@ -51,7 +53,7 @@ Do not ship a new version bump with only `package.json` changes. Update `CHANGEL
 
 The repository uses this release workflow pair:
 
-- `.github/workflows/auto-release.yml` creates `v<version>` tags and GitHub Releases from `main` version bumps.
+- `.github/workflows/auto-release.yml` creates `v<version>` tags and GitHub Releases from a manual dispatch on `main`.
 - `.github/workflows/publish.yml` publishes to npm through Trusted Publishing.
 
 Important: tags or releases created by `GITHUB_TOKEN` do not reliably fan out into another workflow through normal `push.tags` or `release.published` triggers. `auto-release.yml` explicitly dispatches `publish.yml` after creating the tag/release.
