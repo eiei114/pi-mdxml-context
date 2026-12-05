@@ -568,6 +568,65 @@ describe("runtime hook safety", () => {
     await preview.handler("recent:1", ctx);
     assert.ok(notifications.some((entry) => entry.type === "error" && /editor failed/i.test(entry.message)));
   });
+
+  it("preview command shows the usage warning for an empty argument", async () => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const notifications: Array<{ message: string; type?: string }> = [];
+    let editorCalls = 0;
+    const ctx = createMockCommandContext(true);
+    ctx.ui.notify = (message, type) => {
+      notifications.push({ message, type });
+    };
+    ctx.ui.editor = async () => {
+      editorCalls += 1;
+      return undefined;
+    };
+
+    await assert.doesNotReject(async () => preview.handler("", ctx));
+    assert.deepEqual(notifications, [
+      { message: "Usage: /mdxml:preview <path.md|recent:N>", type: "warning" },
+    ]);
+    assert.equal(editorCalls, 0);
+  });
+
+  it("preview command reports missing recent items for out-of-range recent:N", async () => {
+    // Fresh module instance so the recent store starts empty and stays isolated from other cases.
+    const moduleUrl = new URL(`../index.ts?preview-arg-test=${randomUUID()}`, import.meta.url);
+    const { default: registerExtension } = await import(moduleUrl.href) as typeof import("../index.ts");
+    const { handlers, commands } = loadExtensionHarness(registerExtension);
+    const toolResultHook = handlers.tool_result;
+    const preview = commands.get("mdxml:preview");
+    assert.ok(toolResultHook && preview);
+
+    const runPreview = async (target: string) => {
+      const notifications: Array<{ message: string; type?: string }> = [];
+      let editorCalls = 0;
+      const ctx = createMockCommandContext(true);
+      ctx.ui.notify = (message, type) => {
+        notifications.push({ message, type });
+      };
+      ctx.ui.editor = async () => {
+        editorCalls += 1;
+        return undefined;
+      };
+
+      await assert.doesNotReject(async () => preview.handler(target, ctx));
+      assert.deepEqual(notifications, [
+        { message: `No recent Markdown item: ${target}`, type: "error" },
+      ]);
+      assert.equal(editorCalls, 0);
+    };
+
+    // Out of range while the recent store is empty.
+    await runPreview("recent:9");
+    // With one stored item, recent:0 stays invalid (1-based) and recent:2 is past the end.
+    await toolResultHook(readToolResultEvent(markdownFixture));
+    await runPreview("recent:0");
+    await runPreview("recent:2");
+  });
 });
 
 describe("roadmap snapshot accuracy", () => {
