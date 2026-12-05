@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Update the four Pi SDK development dependencies to 1.7.0 and stage package version 0.1.36.
 - Refresh the README pinned install example to the latest published npm version, 0.1.29, describe the manual Auto Release dispatch in README and `docs/release.md`, document the full `npm test` and `npm run smoke:pi` commands, update the ROADMAP npm snapshot, and stage package version 0.1.35.
 - Update the four Pi SDK development dependencies to 1.6.0 and stage package version 0.1.34.
 - Normalize folded and nested Obsidian callouts, including those inside list items, without consuming their body text.
