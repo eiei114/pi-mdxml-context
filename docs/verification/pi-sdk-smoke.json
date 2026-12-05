@@ -7,7 +7,7 @@
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0"
   },
-  "platform": "linux",
+  "platform": "win32",
   "model_inference": "none; actual Pi RPC process executes mdxml:preview against a repository Markdown fixture",
   "unhandled_errors": 0,
   "extension_load_errors": 0,
@@ -52,12 +52,12 @@
       "exit_code": 0,
       "passed": true,
       "stdin_error": null,
-      "evidence": "{\"type\":\"extension_ui_request\",\"method\":\"setStatus\",\"statusKey\":\"mdxml\",\"statusText\":\"mdxml:on 0c/0s\"}\n{\"type\":\"response\",\"command\":\"get_commands\",\"success\":true,\"data\":{\"commands\":[{\"name\":\"mdxml:on\",\"source\":\"extension\"},{\"name\":\"mdxml:off\",\"source\":\"extension\"},{\"name\":\"mdxml:status\",\"source\":\"extension\"},{\"name\":\"mdxml:preview\",\"source\":\"extension\"}]}}\n{\"type\":\"extension_ui_request\",\"method\":\"notify\",\"notifyType\":\"error\",\"message\":\"Failed to read __pi-mdxml-smoke-missing__.md: ENOENT: no such file or directory, open '<isolated-agent-dir>/__pi-mdxml-smoke-missing__.md'\"}\n{\"type\":\"response\",\"command\":\"prompt\",\"success\":true,\"data\":{\"disposition\":\"handled\"}}",
+      "evidence": "{\"type\":\"extension_ui_request\",\"method\":\"setStatus\",\"statusKey\":\"mdxml\",\"statusText\":\"mdxml:on 0c/0s\"}\n{\"type\":\"response\",\"command\":\"get_commands\",\"success\":true,\"data\":{\"commands\":[{\"name\":\"mdxml:on\",\"source\":\"extension\"},{\"name\":\"mdxml:off\",\"source\":\"extension\"},{\"name\":\"mdxml:status\",\"source\":\"extension\"},{\"name\":\"mdxml:preview\",\"source\":\"extension\"}]}}\n{\"type\":\"extension_ui_request\",\"method\":\"notify\",\"notifyType\":\"error\",\"message\":\"Failed to read __pi-mdxml-smoke-missing__.md: ENOENT: no such file or directory, open '<isolated-agent-dir>\\\\__pi-mdxml-smoke-missing__.md'\"}\n{\"type\":\"response\",\"command\":\"prompt\",\"success\":true,\"data\":{\"disposition\":\"handled\"}}",
       "assertions": [
         {
           "id": "handled_error",
           "expected": "A missing Markdown file produces the extension's handled read-error notification and the Pi command response is handled",
-          "observed": "{\"prompt\":{\"command\":\"prompt\",\"success\":true,\"data\":{\"disposition\":\"handled\"}},\"notification\":{\"method\":\"notify\",\"notifyType\":\"error\",\"message\":\"Failed to read __pi-mdxml-smoke-missing__.md: ENOENT: no such file or directory, open '<isolated-path>/__pi-mdxml-smoke-missing__.md'\"}}",
+          "observed": "{\"prompt\":{\"command\":\"prompt\",\"success\":true,\"data\":{\"disposition\":\"handled\"}},\"notification\":{\"method\":\"notify\",\"notifyType\":\"error\",\"message\":\"Failed to read __pi-mdxml-smoke-missing__.md: ENOENT: no such file or directory, open '<isolated-path>\\\\__pi-mdxml-smoke-missing__.md'\"}}",
           "passed": true
         }
       ],
