@@ -1,6 +1,6 @@
 {
   "name": "pi-mdxml-context",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "type": "module",
   "engines": {
     "node": ">=22.6.0"
