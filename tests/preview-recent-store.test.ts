@@ -114,6 +114,7 @@ describe("preview autocomplete", () => {
       writeFileSync(join(docs, `sample-${index.toString().padStart(2, "0")}.md`), markdownFixture);
     }
     writeFileSync(join(docs, "sample.txt"), "Not Markdown");
+    writeFileSync(join(docs, "mdx-sample.mdx"), markdownFixture);
     writeFileSync(join(docs, "other.md"), markdownFixture);
     const guides = join(docs, "Guides");
     mkdirSync(guides);
@@ -160,6 +161,18 @@ describe("preview autocomplete", () => {
       completions.map(({ value }) => value).sort(),
       Array.from({ length: MAX_COMPLETIONS }, (_, index) => `docs/sample-${index.toString().padStart(2, "0")}.md`),
     );
+  });
+
+  it("offers .mdx files beside .md files and leaves .txt files out", async () => {
+    const mdx = (await complete("docs/mdx-sample")) ?? [];
+    assert.deepEqual(
+      mdx.map(({ value, description }) => [value, description]),
+      [["docs/mdx-sample.mdx", "Markdown file"]],
+    );
+
+    const all = (await complete("")) ?? [];
+    assert.ok(!all.map(({ value }) => value).includes("docs/sample.txt"));
+    assert.ok(all.length <= MAX_COMPLETIONS);
   });
 
   for (const prefix of ["DoCs/gU", "@dOCS\\gUIDES\\gET"]) {

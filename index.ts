@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ImageContent, TextContent, ToolResultMessage } from "@earendil-works/pi-ai";
 import type {
@@ -128,9 +128,14 @@ function collectText(node: MdNode | undefined): string {
   return (node.children ?? []).map(collectText).join("");
 }
 
+/** Return true when a file name uses a Markdown extension (`.md` or `.mdx`). */
+function hasMarkdownExtension(name: string): boolean {
+  return /\.md(?:x)?$/i.test(name);
+}
+
 /** Return true when the path looks like a Markdown file. */
 function isMarkdownPath(path: unknown): path is string {
-  return typeof path === "string" && /\.md(?:x)?$/i.test(path.replace(/^@/, ""));
+  return typeof path === "string" && hasMarkdownExtension(path.replace(/^@/, ""));
 }
 
 /** Heuristically detect Markdown-like content from a sample prefix. */
@@ -522,7 +527,7 @@ function findMarkdownFiles(prefix: string): AutocompleteItem[] {
         }
         continue;
       }
-      if (extname(entry.name).toLowerCase() !== ".md") continue;
+      if (!hasMarkdownExtension(entry.name)) continue;
       if (matchPrefix && !matchPath.includes(matchPrefix)) continue;
       results.push({ value: rel, label: rel, description: "Markdown file" });
     }
