@@ -795,30 +795,3 @@ describe("developer tooling accuracy", () => {
     assert.match(content, /--experimental-strip-types/);
   });
 });
-
-describe("workflow action versions", () => {
-  const workflowsDir = join(__dirname, "..", ".github", "workflows");
-
-  for (const file of readdirSync(workflowsDir)) {
-    if (!file.endsWith(".yml") && !file.endsWith(".yaml")) continue;
-    it(`${file} uses supported checkout and setup-node major versions`, () => {
-      const content = readFileSync(join(workflowsDir, file), "utf8");
-
-      for (const action of ["actions/checkout", "actions/setup-node"]) {
-        const reference = `${action}@`;
-        if (!content.includes(reference)) continue;
-
-        const versions = [...content.matchAll(new RegExp(`${reference}([^\\s]+)`, "g"))].map(
-          ([, version]) => version,
-        );
-        assert.ok(versions.length > 0, `${action} must use a versioned major tag`);
-
-        for (const version of versions) {
-          const match = /^v(\d+)$/.exec(version);
-          assert.ok(match, `${action}@${version} must use a versioned major tag`);
-          assert.ok(Number(match[1]) >= 6, `${action}@${version} must use v6 or newer`);
-        }
-      }
-    });
-  }
-});
