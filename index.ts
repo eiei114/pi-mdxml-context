@@ -192,6 +192,16 @@ function notifyUI(
   ctx.ui.notify(message, type);
 }
 
+/** Report a preview diagnostic via UI notification, or stderr in headless runs. */
+function reportPreview(
+  ctx: ExtensionCommandContext,
+  message: string,
+  type: "info" | "warning" | "error" = "info",
+): void {
+  if (ctx.hasUI) ctx.ui.notify(message, type);
+  else console.error(message);
+}
+
 /** Read context files from optional system prompt options without throwing. */
 function getContextFiles(
   options: BeforeAgentStartEvent["systemPromptOptions"] | undefined,
@@ -548,13 +558,11 @@ function previewCompletions(prefix: string): AutocompleteItem[] {
   return [...recentItems, ...findMarkdownFiles(prefix)].slice(0, MAX_COMPLETIONS);
 }
 
-/** Run /mdxml:preview for a file path or recent:N and show the result in an editor. */
+/** Run /mdxml:preview for a file path or recent:N, showing the result in an editor or on stdout when headless. */
 async function handlePreview(args: string, ctx: ExtensionCommandContext): Promise<void> {
-  if (!ctx.hasUI) return;
-
   const target = args.trim();
   if (!target) {
-    notifyUI(ctx, "Usage: /mdxml:preview <path.md|recent:N>", "warning");
+    reportPreview(ctx, "Usage: /mdxml:preview <path.md|recent:N>", "warning");
     return;
   }
 
@@ -564,7 +572,7 @@ async function handlePreview(args: string, ctx: ExtensionCommandContext): Promis
   if (recentMatch) {
     const item = recent[Number(recentMatch[1]) - 1];
     if (!item) {
-      notifyUI(ctx, `No recent Markdown item: ${target}`, "error");
+      reportPreview(ctx, `No recent Markdown item: ${target}`, "error");
       return;
     }
     content = item.content;
@@ -575,7 +583,7 @@ async function handlePreview(args: string, ctx: ExtensionCommandContext): Promis
       content = await readFile(fullPath, "utf8");
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      notifyUI(ctx, `Failed to read ${target}: ${reason}`, "error");
+      reportPreview(ctx, `Failed to read ${target}: ${reason}`, "error");
       return;
     }
     provenance = { source: "preview", path: relative(ctx.cwd, fullPath).split(sep).join("/") };
@@ -583,7 +591,7 @@ async function handlePreview(args: string, ctx: ExtensionCommandContext): Promis
 
   const result = convertMarkdown(content, provenance);
   if (!result.ok) {
-    notifyUI(ctx, `Preview skipped: ${result.reason}`, "warning");
+    reportPreview(ctx, `Preview skipped: ${result.reason}`, "warning");
   }
   const preview = result.ok
     ? result.xml
@@ -595,6 +603,10 @@ async function handlePreview(args: string, ctx: ExtensionCommandContext): Promis
         expansion_ratio:
           result.expansionRatio !== undefined ? Number(result.expansionRatio.toFixed(2)) : undefined,
       })} />`;
+  if (!ctx.hasUI) {
+    console.log(preview);
+    return;
+  }
   try {
     const edited = await ctx.ui.editor("mdxml preview", preview);
     if (edited === undefined) notifyUI(ctx, "Preview closed", "info");
