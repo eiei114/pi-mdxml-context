@@ -45,6 +45,8 @@ In interactive Pi, run these commands in order, replacing the example path with 
 
 The XML-like output opens in a local preview editor. Previewing does not re-enable send-time conversion, send the preview to the model, or rewrite saved session history. Edits in the preview editor are not saved back to the file.
 
+In a headless or RPC session (no UI), `/mdxml:preview` prints the result instead of opening the editor: the converted XML goes to stdout on success, and an Expansion Guard skip prints the `<mdxml_skipped … />` marker to stdout plus a one-line reason on stderr. Usage, missing-recent-item and file-read-failure messages go to stderr, so stdout stays the preview document only.
+
 ## Output shape
 
 Example root element:

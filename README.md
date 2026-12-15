@@ -89,8 +89,8 @@ For commands, output shape, runtime hooks, and safety behavior, see [`docs/usage
 | `/mdxml:on` | Enable send-time conversion. |
 | `/mdxml:off` | Disable send-time conversion. |
 | `/mdxml:status` | Show conversion state and recent stats. |
-| `/mdxml:preview <path>` | Preview XML-like output for a Markdown file. |
-| `/mdxml:preview recent:N` | Preview XML-like output for a recent Markdown tool result. |
+| `/mdxml:preview <path>` | Preview XML-like output for a Markdown file. Without a UI, prints the XML (or an `<mdxml_skipped … />` marker) to stdout and diagnostics to stderr. |
+| `/mdxml:preview recent:N` | Preview XML-like output for a recent Markdown tool result. Without a UI, prints to stdout like the path form. |
 
 Conversion is enabled by default after the extension loads. Use `/mdxml:off` to disable it immediately.
 

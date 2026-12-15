@@ -24,6 +24,34 @@ function createMockCommandContext(cwd: string): ExtensionCommandContext {
   } as unknown as ExtensionCommandContext;
 }
 
+function createHeadlessCommandContext(cwd: string): ExtensionCommandContext {
+  const forbidUI = () => {
+    throw new Error("headless preview must not touch the UI");
+  };
+  return {
+    hasUI: false,
+    cwd,
+    ui: {
+      notify: forbidUI,
+      setStatus: forbidUI,
+      editor: async () => forbidUI(),
+    },
+  } as unknown as ExtensionCommandContext;
+}
+
+function captureConsole(t: { after: (fn: () => void) => void }): { stdout: string[]; stderr: string[] } {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  mock.method(console, "log", (...args: unknown[]) => {
+    stdout.push(args.map(String).join(" "));
+  });
+  mock.method(console, "error", (...args: unknown[]) => {
+    stderr.push(args.map(String).join(" "));
+  });
+  t.after(() => mock.restoreAll());
+  return { stdout, stderr };
+}
+
 function readToolResultEvent(toolCallId: string, text: string, path: string): ToolResultEvent {
   return {
     type: "tool_result",
@@ -341,5 +369,124 @@ describe("preview file paths", () => {
     assert.deepEqual(notices.filter(({ level }) => level === "warning"), [
       { message: `Preview skipped: ${attributes.reason}`, level: "warning" },
     ]);
+  });
+
+  it("writes nothing to stdout when the UI editor is available", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-preview-ui-"));
+    t.after(() => rmSync(workspace, { recursive: true, force: true }));
+    writeFileSync(join(workspace, "sample.md"), markdownFixture, "utf8");
+
+    const { stdout, stderr } = captureConsole(t);
+    let editorContent = "";
+    const ctx = createMockCommandContext(workspace);
+    ctx.ui.editor = async (_title, content) => {
+      editorContent = content ?? "";
+      return undefined;
+    };
+
+    await preview.handler("sample.md", ctx);
+    assert.match(editorContent, /<markdown_context/);
+    assert.deepEqual(stdout, []);
+    assert.deepEqual(stderr, []);
+  });
+});
+
+describe("preview headless output", () => {
+  it("prints the converted XML to stdout for a file path without touching the UI", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-headless-"));
+    t.after(() => rmSync(workspace, { recursive: true, force: true }));
+    writeFileSync(join(workspace, "sample.md"), `${markdownFixture}\n# headless sample\n`, "utf8");
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("sample.md", createHeadlessCommandContext(workspace));
+
+    assert.equal(stdout.length, 1);
+    assert.match(stdout[0] ?? "", /^<markdown_context /);
+    assert.match(stdout[0] ?? "", /headless sample/);
+    assert.deepEqual(stderr, []);
+  });
+
+  it("prints the converted XML to stdout for a recent:N target", async (t) => {
+    const { handlers, commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+    await handlers.tool_result?.(
+      readToolResultEvent("call-headless", `${markdownFixture}\n<!-- headless recent -->`, "docs/headless.md"),
+    );
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("recent:1", createHeadlessCommandContext(process.cwd()));
+
+    assert.equal(stdout.length, 1);
+    assert.match(stdout[0] ?? "", /headless recent/);
+    assert.deepEqual(stderr, []);
+  });
+
+  it("prints the skipped marker to stdout and the reason to stderr on a guard skip", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-headless-guard-"));
+    t.after(() => rmSync(workspace, { recursive: true, force: true }));
+    writeFileSync(join(workspace, "short.md"), "# Hi", "utf8");
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("short.md", createHeadlessCommandContext(workspace));
+
+    assert.equal(stdout.length, 1);
+    assert.match(stdout[0] ?? "", /^<mdxml_skipped /);
+    assert.match(stdout[0] ?? "", /skip_category="expansion_ratio"/);
+    const reason = /reason="([^"]*)"/.exec(stdout[0] ?? "")?.[1];
+    assert.ok(reason);
+    assert.deepEqual(stderr, [`Preview skipped: ${reason}`]);
+  });
+
+  it("reports usage on stderr and nothing on stdout when no argument is given", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("  ", createHeadlessCommandContext(process.cwd()));
+
+    assert.deepEqual(stdout, []);
+    assert.deepEqual(stderr, ["Usage: /mdxml:preview <path.md|recent:N>"]);
+  });
+
+  it("reports a missing recent item on stderr and nothing on stdout", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("recent:99", createHeadlessCommandContext(process.cwd()));
+
+    assert.deepEqual(stdout, []);
+    assert.deepEqual(stderr, ["No recent Markdown item: recent:99"]);
+  });
+
+  it("reports a path read failure on stderr and nothing on stdout", async (t) => {
+    const { commands } = loadExtensionHarness();
+    const preview = commands.get("mdxml:preview");
+    assert.ok(preview);
+
+    const workspace = mkdtempSync(join(tmpdir(), "pi-mdxml-headless-missing-"));
+    t.after(() => rmSync(workspace, { recursive: true, force: true }));
+
+    const { stdout, stderr } = captureConsole(t);
+    await preview.handler("missing.md", createHeadlessCommandContext(workspace));
+
+    assert.deepEqual(stdout, []);
+    assert.equal(stderr.length, 1);
+    assert.match(stderr[0] ?? "", /^Failed to read missing\.md: /);
   });
 });
