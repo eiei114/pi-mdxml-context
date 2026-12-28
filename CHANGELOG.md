@@ -27,6 +27,12 @@
 - Pin Pi SDK development dependencies to 1.5.0 and verify compatibility against the actual Pi host.
 - Refresh the README pinned install example to the latest published npm version, 0.1.23.
 
+## [0.1.41] - 2026-12-22
+
+### Changed
+
+- Dependabot: chore(deps-dev): bump the npm-dependencies group across 1 directory with 2 updates (#79).
+
 ## [0.1.30] - 2026-11-18
 
 ### Changed
