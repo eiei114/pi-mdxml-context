@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Update the four Pi SDK development dependencies to 1.10.0 and stage package version 0.1.42.
 - Print `/mdxml:preview` output in headless sessions instead of doing nothing: the converted XML (or the `<mdxml_skipped … />` guard marker) goes to stdout and diagnostics go to stderr; the UI editor path is unchanged.
 - Stage package version 0.1.40 for headless `/mdxml:preview` output.
 - Stage package version 0.1.39 for the `.mdx` preview autocomplete fix.
